@@ -1,0 +1,222 @@
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+enum UserRole {
+  CUSTOMER
+  STAFF
+  ADMIN
+}
+
+enum OrderStatus {
+  PENDING_PAYMENT
+  PLACED
+  ACCEPTED
+  PREPARING
+  READY
+  COMPLETED
+  CANCELLED
+}
+
+enum PaymentStatus {
+  INITIATED
+  SUCCESS
+  FAILED
+  REFUNDED
+}
+
+enum PaymentProvider {
+  RAZORPAY
+  CASH_ON_PICKUP
+}
+
+enum ReservationStatus {
+  PENDING
+  CONFIRMED
+  REJECTED
+  CANCELLED
+  SEATED
+  COMPLETED
+}
+
+enum OrderType {
+  DINE_IN
+  TAKEAWAY
+}
+
+model User {
+  id           String        @id @default(uuid())
+  email        String        @unique
+  passwordHash String
+  fullName     String
+  phone        String?
+  role         UserRole      @default(CUSTOMER)
+  createdAt    DateTime      @default(now())
+  updatedAt    DateTime      @updatedAt
+  orders       Order[]
+  reservations Reservation[]
+}
+
+model Category {
+  id           String    @id @default(uuid())
+  name         String
+  slug         String    @unique
+  description  String?
+  displayOrder Int       @default(0)
+  isActive     Boolean   @default(true)
+  createdAt    DateTime  @default(now())
+  updatedAt    DateTime  @updatedAt
+  products     Product[]
+}
+
+model Product {
+  id                     String           @id @default(uuid())
+  categoryId             String
+  category               Category         @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  name                   String
+  slug                   String           @unique
+  description            String
+  basePrice              Float
+  imageUrl               String
+  model3dUrl             String?
+  isAvailable            Boolean          @default(true)
+  isFeatured             Boolean          @default(false)
+  dietaryTags            String           @default("[]") // JSON string of tags: ["Vegan", "Gluten-Free"]
+  preparationTimeMinutes Int              @default(10)
+  createdAt              DateTime         @default(now())
+  updatedAt              DateTime         @updatedAt
+  variants               ProductVariant[]
+  addons                 ProductAddon[]
+}
+
+model ProductVariant {
+  id         String   @id @default(uuid())
+  productId  String
+  product    Product  @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name       String
+  priceDelta Float    @default(0)
+  isDefault  Boolean  @default(false)
+  createdAt  DateTime @default(now())
+}
+
+model ProductAddon {
+  id          String   @id @default(uuid())
+  productId   String?
+  product     Product? @relation(fields: [productId], references: [id], onDelete: Cascade)
+  name        String
+  price       Float    @default(0)
+  isAvailable Boolean  @default(true)
+  createdAt   DateTime @default(now())
+}
+
+model Order {
+  id            String      @id @default(uuid())
+  orderNumber   String      @unique
+  userId        String?
+  user          User?       @relation(fields: [userId], references: [id])
+  customerName  String
+  customerEmail String
+  customerPhone String
+  orderType     OrderType   @default(TAKEAWAY)
+  tableNumber   String?
+  status        OrderStatus @default(PENDING_PAYMENT)
+  subtotal      Float
+  taxTotal      Float
+  discountTotal Float       @default(0)
+  grandTotal    Float
+  notes         String?
+  createdAt     DateTime    @default(now())
+  updatedAt     DateTime    @updatedAt
+  items         OrderItem[]
+  payment       Payment?
+}
+
+model OrderItem {
+  id          String  @id @default(uuid())
+  orderId     String
+  order       Order   @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  productId   String
+  productName String
+  variantName String?
+  addonsJson  String  @default("[]") // JSON string of addon names & prices
+  unitPrice   Float
+  quantity    Int
+  totalPrice  Float
+}
+
+model Payment {
+  id                String          @id @default(uuid())
+  orderId           String          @unique
+  order             Order           @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  provider          PaymentProvider @default(RAZORPAY)
+  providerOrderId   String?         @unique
+  providerPaymentId String?         @unique
+  signature         String?
+  status            PaymentStatus   @default(INITIATED)
+  amount            Float
+  currency          String          @default("INR")
+  paidAt            DateTime?
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+}
+
+model WebhookEvent {
+  id          String   @id @default(uuid())
+  provider    String   @default("RAZORPAY")
+  eventId     String   @unique
+  eventType   String
+  payload     String
+  isProcessed Boolean  @default(false)
+  createdAt   DateTime @default(now())
+}
+
+model Reservation {
+  id              String            @id @default(uuid())
+  userId          String?
+  user            User?             @relation(fields: [userId], references: [id])
+  guestName       String
+  guestEmail      String
+  guestPhone      String
+  reservationDate String // YYYY-MM-DD
+  timeSlot        String // e.g. "14:00"
+  partySize       Int
+  specialRequests String?
+  status          ReservationStatus @default(PENDING)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+}
+
+model Coupon {
+  id              String    @id @default(uuid())
+  code            String    @unique
+  discountPercent Float?
+  discountAmount  Float?
+  minOrderAmount  Float     @default(0)
+  maxUses         Int       @default(100)
+  usedCount       Int       @default(0)
+  expiresAt       DateTime?
+  isActive        Boolean   @default(true)
+  createdAt       DateTime  @default(now())
+}
+
+model BusinessSetting {
+  id                   String   @id @default("default-settings")
+  cafeName             String   @default("L'Artisan 3D Atelier Cafe")
+  slogan               String   @default("Artisanal Roasts, Immersive Experiences")
+  address              String   @default("104 Heritage Quarter, Arts District")
+  phone                String   @default("+91 98765 43210")
+  email                String   @default("hello@artisan3dcafe.com")
+  currencySymbol       String   @default("₹")
+  taxRatePercent       Float    @default(5.0)
+  maxCapacityPerSlot   Int      @default(24)
+  openingTime          String   @default("08:00")
+  closingTime          String   @default("22:00")
+  slotDurationMinutes  Int      @default(60)
+  isOnlineOrderingOpen Boolean  @default(true)
+  updatedAt            DateTime @updatedAt
+}

@@ -1,0 +1,53 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  --foreground-rgb: 245, 239, 233;
+  --background-start-rgb: 12, 8, 7;
+  --background-end-rgb: 21, 15, 14;
+}
+
+body {
+  color: rgb(var(--foreground-rgb));
+  background: #0c0807;
+  font-family: var(--font-sans, 'Inter', system-ui, sans-serif);
+  overflow-x: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+/* Custom Scrollbar */
+::-webkit-scrollbar {
+  width: 8px;
+}
+::-webkit-scrollbar-track {
+  background: #150f0e;
+}
+::-webkit-scrollbar-thumb {
+  background: #3c302d;
+  border-radius: 4px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #cba358;
+}
+
+/* Glassmorphism Accents */
+.glass-panel {
+  background: rgba(29, 22, 21, 0.75);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  border: 1px solid rgba(203, 163, 88, 0.15);
+}
+
+.glass-card {
+  background: rgba(38, 30, 28, 0.6);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  transition: all 0.3s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.glass-card:hover {
+  border-color: rgba(203, 163, 88, 0.4);
+  transform: translateY(-4px);
+  box-shadow: 0 16px 32px rgba(0, 0, 0, 0.4);
+}

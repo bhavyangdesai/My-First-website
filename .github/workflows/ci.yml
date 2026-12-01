@@ -1,0 +1,60 @@
+name: Cafe Platform CI
+
+on:
+  push:
+    branches: [main, master, develop]
+  pull_request:
+    branches: [main, master]
+
+jobs:
+  audit-and-test:
+    runs-on: ubuntu-latest
+
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: cafe_admin
+          POSTGRES_PASSWORD: cafe_secure_pass
+          POSTGRES_DB: cafe_test_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+
+    steps:
+      - name: Checkout Source Code
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: 'npm'
+
+      - name: Install Workspace Dependencies
+        run: npm ci
+
+      - name: Generate Prisma Client
+        run: npm run prisma:generate --workspace=@cafe/api
+        env:
+          DATABASE_URL: "postgresql://cafe_admin:cafe_secure_pass@localhost:5432/cafe_test_db?schema=public"
+
+      - name: Run Prisma DB Push
+        run: npx prisma db push --schema=apps/api/prisma/schema.prisma
+        env:
+          DATABASE_URL: "postgresql://cafe_admin:cafe_secure_pass@localhost:5432/cafe_test_db?schema=public"
+
+      - name: Seed Database
+        run: npm run prisma:seed --workspace=@cafe/api
+        env:
+          DATABASE_URL: "postgresql://cafe_admin:cafe_secure_pass@localhost:5432/cafe_test_db?schema=public"
+
+      - name: Run Unit & Integration Tests
+        run: npm run test --workspaces --if-present
+
+      - name: Build All Workspaces
+        run: npm run build --workspaces --if-present
